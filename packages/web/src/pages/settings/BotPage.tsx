@@ -53,7 +53,7 @@ export function BotPage() {
     return (
         <SettingsSubPage title="Bot & Webhook">
             <div className="settings-section-title">Webhook</div>
-            <List strongIos outlineIos className="!mt-0">
+            <List strongIos insetIos className="!mt-0">
                 <ListItem
                     link
                     title={rebindState.status === 'running' ? 'Rebinding…' : 'Rebind Webhook'}
@@ -69,14 +69,14 @@ export function BotPage() {
             {rebindState.message ? (
                 <div
                     className="settings-note"
-                    style={{ color: rebindState.status === 'error' ? '#ff3b30' : 'var(--ios-gray)' }}
+                    style={{ color: rebindState.status === 'error' ? 'var(--ios-red)' : 'var(--ios-gray)' }}
                 >
                     {rebindState.message}
                 </div>
             ) : null}
 
             <div className="settings-section-title">Migration</div>
-            <List strongIos outlineIos className="!mt-0">
+            <List strongIos insetIos className="!mt-0">
                 <ListItem
                     link
                     title={importState.status === 'running' ? 'Importing…' : 'Import from Environment'}
@@ -94,14 +94,14 @@ export function BotPage() {
             {importState.message ? (
                 <div
                     className="settings-note"
-                    style={{ color: importState.status === 'error' ? '#ff3b30' : 'var(--ios-gray)' }}
+                    style={{ color: importState.status === 'error' ? 'var(--ios-red)' : 'var(--ios-gray)' }}
                 >
                     {importState.message}
                 </div>
             ) : null}
 
             <div className="settings-section-title">Commands</div>
-            <List strongIos outlineIos className="!mt-0">
+            <List strongIos insetIos className="!mt-0">
                 <ListItem title="/start" after="Open Mini App" />
             </List>
             <div className="settings-note">

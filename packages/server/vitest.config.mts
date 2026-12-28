@@ -10,8 +10,8 @@ const root = path.dirname(fileURLToPath(import.meta.url));
  * D1 Dao semantics, the inbound-email delivery journal, and cleanup. The
  * pure-logic suites stay in `src/test.ts` and run under plain `tsx`.
  *
- * Bindings are declared here rather than read from `wrangler.jsonc`, which is
- * gitignored and absent in CI.
+ * Bindings are declared here rather than read from `wrangler.jsonc`, so tests do
+ * not depend on the deploy configuration.
  */
 export default defineConfig({
     plugins: [

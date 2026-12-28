@@ -16,15 +16,15 @@ const fullFormatter = new Intl.DateTimeFormat(undefined, {
     minute: '2-digit',
 });
 
-/** Short relative date for list rows: time today, otherwise a compact date. */
+/** Short date for list rows: the time under Today / Yesterday, otherwise a compact date. */
 export function formatListDate(iso: string): string {
     const date = new Date(iso);
     if (Number.isNaN(date.getTime())) {
         return '';
     }
     const now = new Date();
-    const sameDay = date.toDateString() === now.toDateString();
-    if (sameDay) {
+    const group = dateGroup(iso);
+    if (group === 'Today' || group === 'Yesterday') {
         return timeFormatter.format(date);
     }
     if (date.getFullYear() === now.getFullYear()) {
@@ -51,6 +51,39 @@ export function formatBytes(bytes: number): string {
 /** Human readable sender: display name when present, else the address. */
 export function senderLabel(email: { sender: string; sender_name: string | null }): string {
     return email.sender_name || email.sender || '(unknown sender)';
+}
+
+function startOfDay(date: Date): number {
+    return new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
+}
+
+/** Heading a list row falls under. Future dates (skewed clocks) count as today. */
+export function dateGroup(iso: string): string {
+    const date = new Date(iso);
+    if (Number.isNaN(date.getTime())) {
+        return 'Earlier';
+    }
+    const now = new Date();
+    // Rounded, because a day around a DST change is not exactly 24 hours.
+    const days = Math.round((startOfDay(now) - startOfDay(date)) / 86_400_000);
+    if (days <= 0) {
+        return 'Today';
+    }
+    if (days === 1) {
+        return 'Yesterday';
+    }
+    return days <= 7 ? 'Previous 7 Days' : 'Earlier';
+}
+
+const AVATAR_COLORS = ['#0a66ff', '#1f9d55', '#d97706', '#9333ea', '#e11d64', '#4f46e5', '#0891b2'];
+
+/** Stable avatar color for a sender, so the list and the reader agree. */
+export function avatarColor(seed: string): string {
+    let hash = 0;
+    for (let i = 0; i < seed.length; i += 1) {
+        hash = (hash * 31 + seed.charCodeAt(i)) % 997;
+    }
+    return AVATAR_COLORS[hash % AVATAR_COLORS.length];
 }
 
 /** Short sender for narrow list rows. */

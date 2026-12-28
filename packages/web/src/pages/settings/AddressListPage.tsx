@@ -96,7 +96,7 @@ export function AddressListPage({ type }: AddressListPageProps) {
         <SettingsSubPage title={copy.title} error={loadError ?? null} onRetry={reload}>
             {type === 'block' ? <BlockPolicySection /> : null}
             <div className="settings-section-title">Add Entry</div>
-            <List strongIos outlineIos className="!mt-0">
+            <List strongIos insetIos className="!mt-0">
                 <ListInput
                     label="Address or Regex"
                     placeholder="someone@example.com"
@@ -135,14 +135,14 @@ export function AddressListPage({ type }: AddressListPageProps) {
                 </div>
             ) : null}
             {error ? (
-                <div className="settings-note" style={{ color: '#ff3b30' }}>
+                <div className="settings-note" style={{ color: 'var(--ios-red)' }}>
                     {error}
                 </div>
             ) : null}
             <div className="settings-note">{copy.hint}</div>
 
             <div className="settings-section-title">{copy.section}</div>
-            <List strongIos outlineIos className="!mt-0">
+            <List strongIos insetIos className="!mt-0">
                 {loading && addresses.length === 0 ? (
                     <ListItem
                         title={

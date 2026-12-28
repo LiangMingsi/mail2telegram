@@ -41,7 +41,7 @@ export function ForwardingPage() {
         <SettingsSubPage title="Forwarding" loading={loading || !draft} error={error ?? null} onRetry={reload}>
             {draft ? (
                 <>
-                    <List strongIos outlineIos className="!mt-3">
+                    <List strongIos insetIos className="!mt-3">
                         <ToggleRow
                             title="Forward Mail"
                             checked={draft.forwardEnabled}
@@ -51,7 +51,7 @@ export function ForwardingPage() {
                     {draft.forwardEnabled ? (
                         <>
                             <div className="settings-section-title">Add Address</div>
-                            <List strongIos outlineIos className="!mt-0">
+                            <List strongIos insetIos className="!mt-0">
                                 <ListInput
                                     label="Destination Address"
                                     placeholder="backup@example.com"
@@ -77,7 +77,7 @@ export function ForwardingPage() {
                             </List>
                             {note ? <div className="settings-note">{note}</div> : null}
                             <div className="settings-section-title">Forward To</div>
-                            <List strongIos outlineIos className="!mt-0">
+                            <List strongIos insetIos className="!mt-0">
                                 {forwardList.length === 0 ? (
                                     <ListItem title={<span className="text-[var(--ios-gray)]">No Addresses</span>} />
                                 ) : (

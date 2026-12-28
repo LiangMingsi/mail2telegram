@@ -96,7 +96,7 @@ export function ReplySheet({ opened, emailId, onClose }: ReplySheetProps) {
                     rows={7}
                     className="w-full resize-none rounded-xl bg-black/5 p-3 text-[16px] leading-relaxed outline-none dark:bg-white/10"
                 />
-                {error ? <div className="mt-2 text-[13px] text-[#ff3b30]">{error}</div> : null}
+                {error ? <div className="mt-2 text-[13px] text-[var(--ios-red)]">{error}</div> : null}
             </div>
         </Sheet>
     );

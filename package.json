@@ -39,15 +39,12 @@
     "private": true,
     "packageManager": "pnpm@11.11.0",
     "scripts": {
-        "dev": "concurrently -k -n web,worker -c cyan,magenta \"pnpm dev:web\" \"pnpm dev:worker\"",
-        "dev:web": "pnpm --filter @mail2telegram/web dev",
-        "dev:worker": "cf dev",
+        "dev": "cf dev",
         "typecheck": "tsc --noEmit -p packages/shared/tsconfig.json && tsc --noEmit -p packages/server/tsconfig.json && tsc --noEmit -p packages/server/tsconfig.test.json && tsc --noEmit -p packages/web/tsconfig.json",
-        "build": "pnpm typecheck && pnpm --filter @mail2telegram/web build",
-        "build:web": "pnpm --filter @mail2telegram/web build",
+        "build": "pnpm typecheck && cf build",
         "db:migrate:local": "node scripts/migrate-d1.mjs --local",
         "db:migrate:remote": "node scripts/migrate-d1.mjs",
-        "deploy": "node scripts/migrate-d1.mjs && pnpm --filter @mail2telegram/web build && cf deploy",
+        "deploy": "node scripts/migrate-d1.mjs && cf deploy",
         "screenshots": "pnpm --filter @mail2telegram/web screenshots",
         "lint": "oxlint",
         "lint:fix": "oxlint --fix",
@@ -60,12 +57,13 @@
         "wrangler": "wrangler"
     },
     "devDependencies": {
+        "@cloudflare/vite-plugin": "^2.2.3",
         "cf": "^1.4.0",
-        "concurrently": "^10.1.0",
         "jsonc-parser": "^3.3.1",
         "oxfmt": "^0.67.0",
         "oxlint": "^1.97.0",
         "typescript": "^7.0.2",
+        "vite": "^8.3.8",
         "wrangler": "^4.177.0"
     }
 }

@@ -1,15 +1,23 @@
 import type { Email, EmailListResponse } from '@mail2telegram/shared';
-import { Preloader, Searchbar, Segmented, SegmentedButton } from 'konsta/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../api/client';
 import { useApp } from '../AppContext';
-import { CloseIcon, ComposeIcon, GearIcon, SearchIcon } from '../components/ios/Icons';
-import { MessageList } from '../components/ios/MessageList';
+import { ConfirmDialog } from '../components/ios/ConfirmDialog';
+import { CheckAllIcon, CloseIcon, ComposeIcon, GearIcon, InboxIcon, SearchIcon } from '../components/ios/Icons';
+import { MessageList, MessageListSkeleton } from '../components/ios/MessageList';
 import { NavBar } from '../components/ios/NavBar';
 import { PullToRefresh } from '../components/ios/PullToRefresh';
 import { useAsync } from '../hooks/useAsync';
+import { haptic } from '../lib/haptics';
 
 const PAGE_SIZE = 30;
+const TOAST_MS = 2600;
+
+const FILTERS = [
+    { key: 'all', label: 'All' },
+    { key: 'unread', label: 'Unread' },
+    { key: 'starred', label: 'Starred' },
+] as const;
 
 export interface InboxPageProps {
     selectedId: string | null;
@@ -42,12 +50,16 @@ export function InboxPage({
     const [query, setQuery] = useState('');
     const [appliedQuery, setAppliedQuery] = useState('');
     const [limit, setLimit] = useState(PAGE_SIZE);
-    const [filter, setFilter] = useState<'all' | 'unread' | 'starred'>('all');
+    const [filter, setFilter] = useState<(typeof FILTERS)[number]['key']>('all');
     const [searching, setSearching] = useState(false);
+    const [confirmReadAll, setConfirmReadAll] = useState(false);
+    const [markingAll, setMarkingAll] = useState(false);
+    // A fresh object per message, so repeating the same text restarts the timer.
+    const [toast, setToast] = useState<{ text: string } | null>(null);
     const scrollRef = useRef<HTMLDivElement | null>(null);
-    const searchRef = useRef<HTMLDivElement | null>(null);
+    const searchRef = useRef<HTMLInputElement | null>(null);
 
-    const { data, loading, error, reload } = useAsync<EmailListResponse>(
+    const { data, loading, error, reload, setData } = useAsync<EmailListResponse>(
         () =>
             api.listEmails({
                 q: appliedQuery || undefined,
@@ -60,6 +72,36 @@ export function InboxPage({
 
     const emails = data?.emails ?? [];
     const hasMore = data ? emails.length < data.total : false;
+    const unread = data?.unread ?? 0;
+
+    useEffect(() => {
+        if (!toast) {
+            return;
+        }
+        const timer = setTimeout(() => setToast(null), TOAST_MS);
+        return () => clearTimeout(timer);
+    }, [toast]);
+
+    const markAllRead = async () => {
+        setMarkingAll(true);
+        try {
+            const { updated } = await api.markAllRead();
+            haptic.notification('success');
+            // Clear the dots and the badge right away; the reload then settles
+            // filtered lists and picks up mail that arrived meanwhile.
+            setData(prev =>
+                prev ? { ...prev, unread: 0, emails: prev.emails.map(email => ({ ...email, is_read: 1 })) } : prev,
+            );
+            reload();
+            setToast({ text: updated === 1 ? '1 message marked as read' : `${updated} messages marked as read` });
+        } catch (e) {
+            haptic.notification('error');
+            setToast({ text: `Could not mark all as read: ${(e as Error).message}` });
+        } finally {
+            setMarkingAll(false);
+            setConfirmReadAll(false);
+        }
+    };
 
     useEffect(() => {
         if (data?.unread !== undefined) {
@@ -84,7 +126,9 @@ export function InboxPage({
     const removeEmail = async (email: Email) => {
         try {
             await api.deleteEmail(email.id);
-        } catch {
+        } catch (e) {
+            haptic.notification('error');
+            setToast({ text: `Could not delete the message: ${(e as Error).message}` });
             return;
         }
         if (email.id === selectedId) {
@@ -107,7 +151,7 @@ export function InboxPage({
         if (!searching) {
             return;
         }
-        searchRef.current?.querySelector('input')?.focus();
+        searchRef.current?.focus();
     }, [searching]);
 
     const closeSearch = () => {
@@ -126,72 +170,110 @@ export function InboxPage({
             return { title: 'No Results', subtitle: `No messages matching \u201C${appliedQuery}\u201D.` };
         }
         if (filter === 'unread') {
-            return { title: 'No Unread Mail', subtitle: '' };
+            return { title: 'All Caught Up', subtitle: 'You have no unread messages.' };
         }
         if (filter === 'starred') {
-            return { title: 'No Starred Mail', subtitle: '' };
+            return { title: 'No Starred Mail', subtitle: 'Star a message to find it here.' };
         }
         return { title: 'No Mail', subtitle: 'Messages you receive will appear here.' };
     }, [appliedQuery, filter]);
 
-    const nav = (
-        <NavBar
-            title="Inbox"
-            // On the phone the root list offers Close; while a message is
-            // open the reader owns the native button instead, so the two
-            // never subscribe at the same time.
-            close={!hasSidebar && !selectedId}
-            right={
-                <button
-                    type="button"
-                    aria-label={searching ? 'Close search' : 'Search'}
-                    className="bar-button icon-hit p-1 text-[var(--ios-blue)]"
-                    onClick={() => (searching ? closeSearch() : setSearching(true))}
-                >
-                    {searching ? <CloseIcon size={20} /> : <SearchIcon size={22} />}
-                </button>
-            }
-        />
-    );
-
     const header = (
-        <div className="list-header">
+        <header className="list-header">
+            {/* No bar of its own: this only drives the native Telegram button.
+                On the phone the root list offers Close; while a message is open
+                the reader owns the button instead, so the two never subscribe at
+                the same time. */}
+            <NavBar showBar={false} close={!hasSidebar && !selectedId} />
             {searching ? (
-                <div className="px-2 py-1" ref={searchRef}>
-                    <Searchbar
-                        placeholder="Search"
-                        value={query}
-                        onChange={(e: any) => setQuery(e.target.value)}
-                        onClear={() => {
-                            setQuery('');
-                            setAppliedQuery('');
-                        }}
-                        disableButton
-                    />
+                <div className="list-header__bar">
+                    <label className="search-field">
+                        <SearchIcon size={18} />
+                        <input
+                            ref={searchRef}
+                            type="text"
+                            inputMode="search"
+                            enterKeyHint="search"
+                            aria-label="Search mail"
+                            placeholder="Search mail"
+                            value={query}
+                            onChange={e => setQuery(e.target.value)}
+                            onKeyDown={e => {
+                                if (e.key === 'Escape') {
+                                    closeSearch();
+                                }
+                            }}
+                        />
+                        {query ? (
+                            <button
+                                type="button"
+                                className="search-field__clear"
+                                aria-label="Clear search"
+                                onClick={() => {
+                                    setQuery('');
+                                    setAppliedQuery('');
+                                    searchRef.current?.focus();
+                                }}
+                            >
+                                <CloseIcon size={14} />
+                            </button>
+                        ) : null}
+                    </label>
+                    <button type="button" className="text-button" onClick={closeSearch}>
+                        Cancel
+                    </button>
                 </div>
-            ) : null}
-            <div className="px-3 pb-2 pt-2">
-                <Segmented strong className="ios-segmented">
-                    <SegmentedButton active={filter === 'all'} onClick={() => setFilter('all')}>
-                        All
-                    </SegmentedButton>
-                    <SegmentedButton active={filter === 'unread'} onClick={() => setFilter('unread')}>
-                        Unread
-                    </SegmentedButton>
-                    <SegmentedButton active={filter === 'starred'} onClick={() => setFilter('starred')}>
-                        Starred
-                    </SegmentedButton>
-                </Segmented>
+            ) : (
+                <div className="list-header__bar">
+                    <h1 className="list-header__title">Inbox</h1>
+                    <button
+                        type="button"
+                        className="icon-button bar-button"
+                        aria-label="Mark all as read"
+                        title="Mark all as read"
+                        disabled={unread === 0}
+                        onClick={() => {
+                            haptic.selection();
+                            setConfirmReadAll(true);
+                        }}
+                    >
+                        <CheckAllIcon size={22} />
+                    </button>
+                    <button
+                        type="button"
+                        className="icon-button bar-button"
+                        aria-label="Search"
+                        title="Search"
+                        onClick={() => setSearching(true)}
+                    >
+                        <SearchIcon size={21} />
+                    </button>
+                </div>
+            )}
+            <div className="filter-chips" role="group" aria-label="Filter messages">
+                {FILTERS.map(({ key, label }) => (
+                    <button
+                        key={key}
+                        type="button"
+                        aria-pressed={filter === key}
+                        className="filter-chip"
+                        onClick={() => {
+                            haptic.selection();
+                            setFilter(key);
+                        }}
+                    >
+                        {label}
+                        {key === 'unread' && unread > 0 ? <span className="filter-chip__count">{unread}</span> : null}
+                    </button>
+                ))}
             </div>
-        </div>
+        </header>
     );
 
     const list = (
         <PullToRefresh className="page-scroll" scrollRef={scrollRef} onRefresh={reload}>
             {loading && emails.length === 0 ? (
-                <div className="spin-center">
-                    <Preloader />
-                </div>
+                <MessageListSkeleton />
             ) : error ? (
                 <div className="reader-empty">
                     <div>
@@ -203,6 +285,9 @@ export function InboxPage({
                 </div>
             ) : emails.length === 0 ? (
                 <div className="empty-state">
+                    <span className="empty-state__icon">
+                        <InboxIcon size={30} />
+                    </span>
                     <div className="empty-state__title">{empty.title}</div>
                     {empty.subtitle ? <div className="empty-state__subtitle">{empty.subtitle}</div> : null}
                 </div>
@@ -218,29 +303,39 @@ export function InboxPage({
         </PullToRefresh>
     );
 
-    // Floating "new message" button, offered whenever the worker can send
-    // through Resend; it hovers over the list in both layouts.
-    const composeFab =
-        me.resendEnabled && onCompose ? (
-            <button
-                type="button"
-                className={`compose-fab ${hasSidebar ? 'compose-fab--lifted' : ''}`}
-                aria-label="New message"
-                onClick={onCompose}
-            >
-                <ComposeIcon size={22} />
-            </button>
-        ) : null;
+    const canCompose = me.resendEnabled && onCompose;
 
-    // Split layout: the list is the master column and carries the big Settings
-    // button at the bottom; the detail column lives outside this component.
+    const overlays = (
+        <>
+            {confirmReadAll ? (
+                <ConfirmDialog
+                    title="Mark all as read?"
+                    body={
+                        unread === 1
+                            ? 'The unread message in your inbox will be marked as read.'
+                            : `All ${unread} unread messages in your inbox will be marked as read.`
+                    }
+                    confirmLabel="Mark as Read"
+                    busy={markingAll}
+                    onConfirm={markAllRead}
+                    onCancel={() => setConfirmReadAll(false)}
+                />
+            ) : null}
+            {toast ? (
+                <div className="toast" role="status">
+                    {toast.text}
+                </div>
+            ) : null}
+        </>
+    );
+
+    // Split layout: the list is the master column and carries Settings and
+    // compose in its footer; the detail column lives outside this component.
     if (hasSidebar) {
         return (
             <div className="compose-anchor">
-                {nav}
                 {header}
                 {list}
-                {composeFab}
                 <div className="master-pane__footer">
                     <button
                         type="button"
@@ -250,17 +345,29 @@ export function InboxPage({
                         <GearIcon size={20} />
                         <span>{isSettings ? 'Done' : 'Settings'}</span>
                     </button>
+                    {canCompose ? (
+                        <button type="button" className="master-pane__compose" onClick={onCompose}>
+                            <ComposeIcon size={18} />
+                            <span>Compose</span>
+                        </button>
+                    ) : null}
                 </div>
+                {overlays}
             </div>
         );
     }
 
     return (
         <div className="split-column compose-anchor">
-            {nav}
             {header}
             {list}
-            {composeFab}
+            {/* Floating "new message" button, level with the floating tab bar. */}
+            {canCompose ? (
+                <button type="button" className="compose-fab" aria-label="New message" onClick={onCompose}>
+                    <ComposeIcon size={22} />
+                </button>
+            ) : null}
+            {overlays}
         </div>
     );
 }

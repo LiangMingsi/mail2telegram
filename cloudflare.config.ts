@@ -3,7 +3,7 @@ import { resolveDeployConfig } from './scripts/deploy-config.mjs';
 
 // Settings come from the tracked wrangler.jsonc, which `cf` itself ignores, plus
 // DEPLOY_* variables: see scripts/deploy-config.mjs. Build settings are in
-// wrangler.config.ts. Anything else (routes, observability, ...) goes here.
+// vite.config.ts. Anything else (routes, observability, ...) goes here.
 const { wrangler, accountId, workerName, databaseId, databaseName, bucketName } = resolveDeployConfig();
 
 const vars = Object.fromEntries(
@@ -26,8 +26,8 @@ export default defineConfig({
         },
         // Runtime credentials are deliberately not declared with `bindings.secret()`:
         // that makes them required, which fails the first deploy (they are added in
-        // the dashboard afterwards) and hides undeclared keys of .dev.vars. Secrets set
-        // in the dashboard survive deploys; plain-text variables do not.
+        // the dashboard afterwards). vite.config.ts declares them for development only.
+        // Secrets set in the dashboard survive deploys; plain-text variables do not.
         env: {
             ...vars,
             DB: bindings.d1({ name: databaseName, id: databaseId }),

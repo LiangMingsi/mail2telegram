@@ -1,13 +1,15 @@
 import type { EmailDetailResponse, SenderRuleAction } from '@mail2telegram/shared';
 import { List, ListItem, Preloader, Segmented, SegmentedButton } from 'konsta/react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { api, fetchAttachmentBlob } from '../../api/client';
 import { useAsync } from '../../hooks/useAsync';
 import { useDarkMode } from '../../hooks/useTheme';
 import { getPlatform } from '../../init';
-import { formatBytes, formatFullDate, initialOf, senderLabel } from '../../lib/format';
+import { formatBytes, formatFullDate, senderLabel } from '../../lib/format';
 import { haptic } from '../../lib/haptics';
 import { buildEmailDocument } from '../../lib/sanitize';
+import { Avatar } from './Avatar';
+import { ConfirmDialog } from './ConfirmDialog';
 import {
     AttachmentIcon,
     CheckIcon,
@@ -76,8 +78,15 @@ export function MessageReader({ emailId, onChanged, onDeleted, onBack }: Message
         return () => window.removeEventListener('keydown', onKey);
     }, [menuOpen]);
 
+    // Opening a mail reads it once. Without the guard, "Mark as Unread" would
+    // re-run this effect and immediately mark the mail as read again.
+    const autoReadId = useRef<string | null>(null);
     useEffect(() => {
-        if (email && email.is_read === 0) {
+        if (!email || autoReadId.current === email.id) {
+            return;
+        }
+        autoReadId.current = email.id;
+        if (email.is_read === 0) {
             api.updateEmail(email.id, { isRead: true })
                 .then(() => {
                     setData(prev => (prev ? { ...prev, email: { ...prev.email, is_read: 1 } } : prev));
@@ -187,7 +196,7 @@ export function MessageReader({ emailId, onChanged, onDeleted, onBack }: Message
     const showNavBar = platform !== 'macos' && platform !== 'tdesktop';
 
     return (
-        <div className="reader">
+        <div className={`reader ${onBack ? '' : 'reader--bare'}`}>
             {/* Desktop Telegram already has a header; keep its back button active
                 without adding an empty navigation bar inside the page. */}
             {onBack ? <NavBar onBack={onBack} showBar={showNavBar} /> : null}
@@ -195,12 +204,9 @@ export function MessageReader({ emailId, onChanged, onDeleted, onBack }: Message
                 <div className="reader__head">
                     <h1 className="reader__subject">{email.subject || '(no subject)'}</h1>
                     <div className="reader__from">
-                        <span className="reader__avatar" style={{ background: selectedAvatarColor(email.sender) }}>
-                            {initialOf(senderLabel(email))}
-                        </span>
+                        <Avatar email={email} />
                         <span className="reader__from-main">
                             <span className="reader__from-name">{senderLabel(email)}</span>
-                            <br />
                             <span className="reader__from-addr">{email.sender}</span>
                         </span>
                         <span className="reader__date">
@@ -216,8 +222,33 @@ export function MessageReader({ emailId, onChanged, onDeleted, onBack }: Message
                     </div>
                 </div>
 
+                {summary || busy === 'summary' ? (
+                    <section className="reader__summary" aria-label="Summary" aria-busy={busy === 'summary'}>
+                        <div className="reader__summary-title">
+                            <SparkleIcon size={16} />
+                            <span>{busy === 'summary' ? 'Summarizing…' : 'Summary'}</span>
+                        </div>
+                        {busy === 'summary' ? (
+                            <>
+                                <div className="skeleton skeleton-line" />
+                                <div className="skeleton skeleton-line" style={{ width: '70%' }} />
+                            </>
+                        ) : (
+                            <div className="reader__summary-text">{summary}</div>
+                        )}
+                    </section>
+                ) : null}
+
+                {/* Actions run from the bar at the bottom, so a failure must show
+                    above the body: below it, a long mail would hide it. */}
+                {actionError ? (
+                    <div className="reader__error" role="alert">
+                        {actionError}
+                    </div>
+                ) : null}
+
                 {hasHtml && email.body_text ? (
-                    <div className="px-4 pb-3">
+                    <div className="reader__mode">
                         <Segmented strong className="ios-segmented">
                             <SegmentedButton active={!preferHtml} onClick={() => setShowHtml(false)}>
                                 Plain Text
@@ -240,19 +271,12 @@ export function MessageReader({ emailId, onChanged, onDeleted, onBack }: Message
                     <div className="reader__text">{email.body_text || 'No content.'}</div>
                 )}
 
-                {summary ? (
-                    <>
-                        <div className="reader__section-title">Summary</div>
-                        <div className="reader__text">{summary}</div>
-                    </>
-                ) : null}
-
                 {data.attachments.length > 0 ? (
                     <>
                         <div className="reader__section-title">
                             {data.attachments.length === 1 ? '1 Attachment' : `${data.attachments.length} Attachments`}
                         </div>
-                        <List strongIos outlineIos className="!my-0">
+                        <List strongIos insetIos className="reader__attachments !my-0">
                             {data.attachments.map(attachment => (
                                 <ListItem
                                     key={attachment.id}
@@ -265,12 +289,6 @@ export function MessageReader({ emailId, onChanged, onDeleted, onBack }: Message
                             ))}
                         </List>
                     </>
-                ) : null}
-
-                {actionError ? (
-                    <div className="settings-note" style={{ color: '#ff3b30' }}>
-                        {actionError}
-                    </div>
                 ) : null}
             </div>
 
@@ -389,50 +407,21 @@ export function MessageReader({ emailId, onChanged, onDeleted, onBack }: Message
             </div>
 
             {pendingRule ? (
-                <div className="ios-menu__scrim" role="presentation" onClick={() => setPendingRule(null)}>
-                    <div
-                        className="ios-confirm"
-                        role="alertdialog"
-                        aria-modal="true"
-                        aria-label={pendingRule === 'block' ? 'Block sender' : 'Trust sender'}
-                        onClick={event => event.stopPropagation()}
-                    >
-                        <div className="ios-confirm__title">
-                            {pendingRule === 'block' ? 'Block this sender?' : 'Trust this sender?'}
-                        </div>
-                        <div className="ios-confirm__body">
-                            {pendingRule === 'block'
-                                ? `Mail from ${email.sender} will be moved to Spam and blocked from the inbox from now on.`
-                                : `Mail from ${email.sender} will be moved to the inbox and never blocked. Trust wins over the block list.`}
-                        </div>
-                        <div className="ios-confirm__actions">
-                            <button type="button" className="text-button" onClick={() => setPendingRule(null)}>
-                                Cancel
-                            </button>
-                            <button
-                                type="button"
-                                className="text-button"
-                                style={pendingRule === 'block' ? { color: '#ff3b30' } : undefined}
-                                disabled={busy === 'sender-rule'}
-                                onClick={() => applySenderRule(pendingRule)}
-                            >
-                                {busy === 'sender-rule' ? 'Working…' : pendingRule === 'block' ? 'Block' : 'Trust'}
-                            </button>
-                        </div>
-                    </div>
-                </div>
+                <ConfirmDialog
+                    title={pendingRule === 'block' ? 'Block this sender?' : 'Trust this sender?'}
+                    body={
+                        pendingRule === 'block'
+                            ? `Mail from ${email.sender} will be moved to Spam and blocked from the inbox from now on.`
+                            : `Mail from ${email.sender} will be moved to the inbox and never blocked. Trust wins over the block list.`
+                    }
+                    confirmLabel={pendingRule === 'block' ? 'Block' : 'Trust'}
+                    destructive={pendingRule === 'block'}
+                    busy={busy === 'sender-rule'}
+                    onConfirm={() => applySenderRule(pendingRule)}
+                    onCancel={() => setPendingRule(null)}
+                />
             ) : null}
             <ReplySheet opened={replyOpen} emailId={email.id} onClose={() => setReplyOpen(false)} />
         </div>
     );
-}
-
-const AVATAR_COLORS = ['#007aff', '#34c759', '#ff9500', '#af52de', '#ff2d55', '#5856d6', '#00c7be'];
-
-function selectedAvatarColor(seed: string): string {
-    let hash = 0;
-    for (let i = 0; i < seed.length; i += 1) {
-        hash = (hash * 31 + seed.charCodeAt(i)) % 997;
-    }
-    return AVATAR_COLORS[hash % AVATAR_COLORS.length];
 }

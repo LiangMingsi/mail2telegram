@@ -139,7 +139,7 @@ export function ModelPickerSheet({
                         </div>
                     ) : error ? (
                         <div className="py-3 text-center">
-                            <div role="alert" className="text-[13px] text-[#ff3b30]">
+                            <div role="alert" className="text-[13px] text-[var(--ios-red)]">
                                 {error}
                             </div>
                             {canLoad ? (
@@ -170,7 +170,9 @@ export function ModelPickerSheet({
                                         className="flex min-h-[44px] w-full items-center justify-between gap-2 rounded-lg px-3 text-left active:bg-black/5 dark:active:bg-white/10"
                                     >
                                         <span className="truncate text-[16px]">{model}</span>
-                                        {selected ? <CheckIcon size={18} className="shrink-0 text-[#007aff]" /> : null}
+                                        {selected ? (
+                                            <CheckIcon size={18} className="shrink-0 text-[var(--ios-blue)]" />
+                                        ) : null}
                                     </button>
                                 );
                             })}

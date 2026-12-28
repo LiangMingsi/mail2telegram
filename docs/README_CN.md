@@ -40,7 +40,7 @@ mail2telegram
 
 在机器人中通过 `/start` 打开 Mini App。某个会话首次 `/start` 时会同时绑定 Webhook 并把机器人菜单按钮指向本 Worker，之后可直接用菜单按钮打开。以下内容全部在 Mini App 中管理：
 
-- **收件箱** — 文件夹（Inbox / Spam / Trash / Sent）、搜索、未读与星标筛选，通过 “Load more” 加载更多历史。
+- **收件箱** — 文件夹（Inbox / Spam / Trash / Sent）、搜索、未读与星标筛选、一键全部标为已读，通过 “Load more” 加载更多历史。
 - **阅读页** — 沙箱 HTML 视图与纯文本切换、附件、星标/已读/删除、AI 摘要与回复。
 - **设置** — 白名单、黑名单、地址测试、阻断策略、转发、摘要选项以及邮件处理限制。
 
@@ -89,13 +89,13 @@ To   : [recipient]
 | 路径 | 包名 | 内容 |
 |:-----|:-----|:-----|
 | `packages/server` | `@mail2telegram/server` | Cloudflare Worker：邮件处理、Telegram 机器人、Mini App API、D1 迁移与 Worker 运行时测试。 |
-| `packages/web` | `@mail2telegram/web` | Telegram Mini App（Vite + React），构建到 `packages/web/dist/client`。 |
+| `packages/web` | `@mail2telegram/web` | Telegram Mini App（Vite + React），由根目录的 `vite.config.ts` 与 Worker 一起构建。 |
 | `packages/shared` | `@mail2telegram/shared` | 仅类型定义的前后端 HTTP 契约，所有跨端类型都来自这里。 |
 
 ```bash
 pnpm install
-pnpm dev            # Vite 开发服务器 :5173 + cf dev :8787
-pnpm build          # 类型检查所有包并构建 Mini App 到 packages/web/dist/client
+pnpm dev            # Mini App 与 Worker 同在 http://localhost:5173，支持热更新
+pnpm build          # 类型检查所有包，并把 Worker 与 Mini App 构建到 .cloudflare/output
 pnpm typecheck      # 逐包执行 tsc --noEmit
 pnpm test           # 纯逻辑测试（tsx）+ Worker 运行时测试（vitest / Miniflare）
 pnpm lint           # oxlint
@@ -105,7 +105,7 @@ pnpm format:check   # oxfmt --check（CI 使用）
 pnpm screenshots    # 用 mock 数据重新生成 docs/assets 下的 README 截图
 ```
 
-`cf dev` 托管的是构建产物 `packages/web/dist/client`，因此首次启动前需先执行一次 `pnpm build`（或让 `pnpm build:web` 保持运行）；`pnpm dev` 会同时启动两个进程，但不会构建静态资源。
+`pnpm dev` 和 `pnpm build` 分别执行 `cf dev` 和 `cf build`，底层使用 Vite 与 [`@cloudflare/vite-plugin`](https://developers.cloudflare.com/workers/vite-plugin/)。开发服务器只监听 localhost，因为它同时提供无需登录即可访问本地 D1、R2 数据的调试工具。保留 `wrangler` 依赖只是为了 Workers Builds 的预览上传（`npx wrangler versions upload`）。
 
 本地 D1 迁移：
 
@@ -113,7 +113,7 @@ pnpm screenshots    # 用 mock 数据重新生成 docs/assets 下的 README 截�
 pnpm db:migrate:local
 ```
 
-Mini App 正常需要有效的 Telegram `initData` 签名。本地开发时，在 gitignore 掉的 `.dev.vars` 中加入 `WEB_PASSWORD=dev`（以及你的机器人配置），运行 `cf dev` 后打开 `http://localhost:5173`，用该密码登录即可——与生产环境的浏览器访问方式完全一致。`?debug` 参数仍会 mock Telegram 的界面（主题、视口、平台）用于预览，加 `?platform=ios` 可在桌面浏览器中预览手机端布局。切勿在部署的 worker 之外设置真实的 `WEB_PASSWORD`。
+Mini App 正常需要有效的 Telegram `initData` 签名。本地开发时，在 gitignore 掉的 `.dev.vars` 中加入 `WEB_PASSWORD=dev`（以及你的机器人配置），运行 `pnpm dev` 后打开 `http://localhost:5173`，用该密码登录即可——与生产环境的浏览器访问方式完全一致。`?debug` 参数仍会 mock Telegram 的界面（主题、视口、平台）用于预览，加 `?platform=ios` 可在桌面浏览器中预览手机端布局。切勿在部署的 worker 之外设置真实的 `WEB_PASSWORD`。
 
 ## License
 

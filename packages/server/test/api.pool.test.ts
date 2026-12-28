@@ -117,6 +117,38 @@ async function count(table: string): Promise<number> {
     return row?.total ?? 0;
 }
 
+async function seed(id: string, folder: 'inbox' | 'spam'): Promise<void> {
+    await new Dao(db).insertEmail(parsedEmail({ messageId: `seed-${id}` }), { id, folder, size: 10 });
+}
+
+describe('mark all as read', () => {
+    it('reads every unread inbox mail and leaves other folders alone', async () => {
+        await seed('in-1', 'inbox');
+        await seed('in-2', 'inbox');
+        await seed('in-3', 'inbox');
+        await seed('spam-1', 'spam');
+        const dao = new Dao(db);
+        await dao.updateEmailFlags('in-3', { isRead: true });
+
+        const response = await asOwner('/api/emails/read-all', { method: 'POST' });
+
+        expect(response.status).toBe(200);
+        expect(await response.json()).toEqual({ updated: 2 });
+        expect(await dao.countUnread('inbox')).toBe(0);
+        expect(await dao.countUnread('spam')).toBe(1);
+    });
+
+    it('requires authentication', async () => {
+        await seed('in-1', 'inbox');
+        const response = await fetchHandler(
+            new Request('https://worker.test/api/emails/read-all', { method: 'POST' }),
+            testEnv({ WEB_PASSWORD: 'pw' }),
+        );
+        expect(response.status).toBe(401);
+        expect(await new Dao(db).countUnread('inbox')).toBe(1);
+    });
+});
+
 describe('sender rule from a mail', () => {
     let seq = 0;
     /** Inserts a mail from `sender` and returns its (url-safe) id. */

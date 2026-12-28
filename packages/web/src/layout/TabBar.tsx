@@ -10,7 +10,6 @@ export interface MessageTabBarProps {
 
 interface Tab {
     key: 'inbox' | 'settings';
-    /** Kept as the accessible name now that the bar is icon only. */
     label: string;
     Icon: ComponentType<{ size?: number }>;
 }
@@ -20,7 +19,7 @@ const TABS: Tab[] = [
     { key: 'settings', label: 'Settings', Icon: GearIcon },
 ];
 
-/** iOS style bottom tab bar with the unread badge on Mail. */
+/** Floating bottom tab bar with the unread badge on Mail. */
 export function MessageTabBar({ active, unread, onChange }: MessageTabBarProps) {
     return (
         <nav className="ios-tabbar">
@@ -30,10 +29,8 @@ export function MessageTabBar({ active, unread, onChange }: MessageTabBarProps) 
                     <button
                         key={key}
                         type="button"
-                        aria-label={label}
                         aria-current={selected || undefined}
-                        className="ios-tabbar__item"
-                        style={{ color: selected ? 'var(--ios-blue)' : 'var(--ios-gray)' }}
+                        className={`ios-tabbar__item ${selected ? 'is-active' : ''}`}
                         onClick={() => {
                             if (!selected) {
                                 haptic.selection();
@@ -42,11 +39,12 @@ export function MessageTabBar({ active, unread, onChange }: MessageTabBarProps) 
                         }}
                     >
                         <span className="relative">
-                            <Icon size={26} />
+                            <Icon size={22} />
                             {key === 'inbox' && unread > 0 ? (
                                 <span className="ios-tabbar__badge">{unread > 99 ? '99+' : unread}</span>
                             ) : null}
                         </span>
+                        <span>{label}</span>
                     </button>
                 );
             })}

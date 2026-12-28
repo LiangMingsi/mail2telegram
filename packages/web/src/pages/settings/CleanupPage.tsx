@@ -107,7 +107,7 @@ export function CleanupPage() {
     return (
         <SettingsSubPage title="Clear Mail">
             <div className="settings-section-title">Delete Range</div>
-            <List strongIos outlineIos className="!mt-0">
+            <List strongIos insetIos className="!mt-0">
                 {RANGES.map(item => (
                     <ListItem
                         key={item.key}
@@ -127,7 +127,7 @@ export function CleanupPage() {
             <div className="settings-note">{preview.error ? preview.error.message : note}</div>
 
             <div className="settings-section-title">Options</div>
-            <List strongIos outlineIos className="!mt-0">
+            <List strongIos insetIos className="!mt-0">
                 <ToggleRow
                     title="Attachments Only"
                     subtitle="Keep the messages, delete their stored attachments"
@@ -137,9 +137,9 @@ export function CleanupPage() {
             </List>
 
             <div className="settings-section-title">Action</div>
-            <List strongIos outlineIos className="!mt-0">
+            <List strongIos insetIos className="!mt-0">
                 <ListItem
-                    title={<span style={{ color: '#ff3b30' }}>{actionTitle}</span>}
+                    title={<span style={{ color: 'var(--ios-red)' }}>{actionTitle}</span>}
                     after={result.status === 'running' ? <Preloader /> : undefined}
                     className={result.status === 'running' ? 'opacity-60' : ''}
                     onClick={run}
@@ -152,7 +152,7 @@ export function CleanupPage() {
             {result.message ? (
                 <div
                     className="settings-note"
-                    style={{ color: result.status === 'error' ? '#ff3b30' : 'var(--ios-gray)' }}
+                    style={{ color: result.status === 'error' ? 'var(--ios-red)' : 'var(--ios-gray)' }}
                 >
                     {result.message}
                 </div>

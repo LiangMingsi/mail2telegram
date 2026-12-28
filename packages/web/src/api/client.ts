@@ -14,6 +14,7 @@ import type {
     EmailDetailResponse,
     EmailListResponse,
     ImportEnvResponse,
+    MarkAllReadResponse,
     MeResponse,
     RuntimeSettings,
     SendEmailRequest,
@@ -153,6 +154,11 @@ export const api = {
             method: 'PATCH',
             body: JSON.stringify(patch),
         });
+    },
+
+    /** Marks every unread inbox mail as read, including pages not loaded yet. */
+    markAllRead(): Promise<MarkAllReadResponse> {
+        return request<MarkAllReadResponse>('/api/emails/read-all', { method: 'POST' });
     },
 
     /** Applies a block/trust rule to the sender of a mail. */

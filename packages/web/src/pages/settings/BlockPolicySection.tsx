@@ -28,7 +28,7 @@ export function BlockPolicySection() {
     return (
         <>
             <div className="settings-section-title">Blocked Mail Policy</div>
-            <List strongIos outlineIos className="!mt-0">
+            <List strongIos insetIos className="!mt-0">
                 {BLOCK_POLICIES.map(policy => (
                     <ToggleRow
                         key={policy.key}

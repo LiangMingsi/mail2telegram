@@ -25,6 +25,7 @@ export type {
     Folder,
     ImportEnvResponse,
     MaxEmailSizePolicy,
+    MarkAllReadResponse,
     MeResponse,
     RuntimeSettings,
     SettingsResponse,

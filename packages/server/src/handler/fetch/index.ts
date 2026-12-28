@@ -9,6 +9,7 @@ import type {
     EmailListResponse,
     Environment,
     Folder,
+    MarkAllReadResponse,
     MeResponse,
     RuntimeSettings,
     SenderRuleRequest,
@@ -411,6 +412,12 @@ function createRouter(env: Environment, configuredDomain?: string): RouterType {
             // internal folders (blocked senders, sent replies).
             unread: await dao.countUnread('inbox'),
         };
+    });
+
+    // Scoped to the inbox like the unread badge, so clearing the badge never
+    // touches mail parked in internal folders.
+    router.post('/api/emails/read-all', auth, async (): Promise<MarkAllReadResponse> => {
+        return { updated: await dao.markAllRead('inbox') };
     });
 
     router.get('/api/emails/:id', auth, async (req: IRequest): Promise<EmailDetailResponse> => {

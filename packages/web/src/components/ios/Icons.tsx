@@ -180,6 +180,16 @@ export function CheckIcon(props: IconProps) {
     );
 }
 
+/** double check, used by "mark all as read". */
+export function CheckAllIcon(props: IconProps) {
+    return (
+        <Svg {...props}>
+            <path d="M2.5 12.8l4 4L15.5 7.5" />
+            <path d="M11.5 15.8l1 1L21.5 7.5" />
+        </Svg>
+    );
+}
+
 export function RefreshIcon(props: IconProps) {
     return (
         <Svg {...props}>

@@ -168,6 +168,12 @@ export interface EmailListResponse {
     unread: number;
 }
 
+/** Response of `POST /api/emails/read-all`. */
+export interface MarkAllReadResponse {
+    /** Inbox mails that were unread and are now read. */
+    updated: number;
+}
+
 /**
  * Applies a rule to the address a mail came from, from its detail page.
  *

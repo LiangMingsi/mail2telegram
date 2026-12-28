@@ -14,6 +14,7 @@ import {
 } from 'react-router-dom';
 import { api } from './api/client';
 import { AppProvider } from './AppContext';
+import { MailIcon } from './components/ios/Icons';
 import { MessageReader } from './components/ios/MessageReader';
 import { useAsync } from './hooks/useAsync';
 import { useMediaQuery } from './hooks/useMediaQuery';
@@ -102,7 +103,15 @@ function Layout() {
                 }}
             />
         ) : (
-            <div className="reader-empty">No Message Selected</div>
+            <div className="reader-empty">
+                <div className="empty-state">
+                    <span className="empty-state__icon">
+                        <MailIcon size={30} />
+                    </span>
+                    <div className="empty-state__title">No Message Selected</div>
+                    <div className="empty-state__subtitle">Choose a message from the list to read it here.</div>
+                </div>
+            </div>
         );
         return (
             <div className="split-view split-view--two">
@@ -136,7 +145,7 @@ function Layout() {
     }
 
     return (
-        <div className="app-shell">
+        <div className="app-shell app-shell--tabs">
             <div className="app-shell__content">
                 <Outlet context={{ onUnreadChange, onMailChanged: bumpRefresh, refreshToken }} />
             </div>

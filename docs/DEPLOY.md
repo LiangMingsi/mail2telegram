@@ -29,7 +29,7 @@ Note the D1 **database id** from the output. R2 is optional — without a `BUCKE
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/TBXark/mail2telegram)
 
-Click the button, sign in to Cloudflare and follow the prompts. Cloudflare clones the repository into your account, creates the `D1` database and `R2` bucket declared in `wrangler.jsonc`, writes their ids back into the cloned repository, and asks for the runtime values from `.dev.vars.example` (`TELEGRAM_TOKEN` and `TELEGRAM_ID` are required; the rest are optional). It then runs the `build` and `deploy` scripts from `package.json`, which apply the D1 migrations, build the Mini App and deploy the worker.
+Click the button, sign in to Cloudflare and follow the prompts. Cloudflare clones the repository into your account, creates the `D1` database and `R2` bucket declared in `wrangler.jsonc`, writes their ids back into the cloned repository, and asks for the runtime values from `.dev.vars.example` (`TELEGRAM_TOKEN` and `TELEGRAM_ID` are required; the rest are optional). It then runs the `build` and `deploy` scripts from `package.json`, which apply the D1 migrations, build the Mini App and Worker, and deploy them.
 
 Continue with [First run](#6-first-run) to bind the bot and Email Routing. The cloned repository is yours to keep developing in; the Deploy to Cloudflare button is intended for a fresh deployment, not for updating an existing one.
 

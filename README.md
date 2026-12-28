@@ -42,7 +42,7 @@ All behavior is configured in the Mini App and stored in D1 — the worker itsel
 
 Open the Mini App from the bot with `/start`. The first `/start` from a chat also binds the webhook and points the bot menu button at the worker, so later opens can use the menu button directly. Everything below is managed inside the Mini App:
 
-- **Inbox** — folders (Inbox / Spam / Trash / Sent), search, unread and starred filters, pull through history with "Load more".
+- **Inbox** — folders (Inbox / Spam / Trash / Sent), search, unread and starred filters, mark all as read, pull through history with "Load more".
 - **Reader** — sandboxed HTML view with a plain text toggle, attachments, star/read/delete, AI summary and reply.
 - **Settings** — white list, block list, address tester, block policy, forwarding, summary options and mail handling limits.
 
@@ -95,13 +95,13 @@ The repo is a pnpm workspace with three packages and the deployable worker confi
 | Path | Package | Contents |
 |:-----|:--------|:---------|
 | `packages/server` | `@mail2telegram/server` | Cloudflare Worker: email handlers, Telegram bot, Mini App API, D1 migrations and the Worker-runtime tests. |
-| `packages/web` | `@mail2telegram/web` | Telegram Mini App (Vite + React), built to `packages/web/dist/client`. |
+| `packages/web` | `@mail2telegram/web` | Telegram Mini App (Vite + React), built together with the Worker by the root `vite.config.ts`. |
 | `packages/shared` | `@mail2telegram/shared` | Types-only HTTP contract consumed by both sides; owns every type that crosses the wire. |
 
 ```bash
 pnpm install
-pnpm dev            # Vite dev server on :5173 + cf dev on :8787
-pnpm build          # typecheck every package and build the Mini App into packages/web/dist/client
+pnpm dev            # Mini App and Worker on http://localhost:5173, with hot reload
+pnpm build          # typecheck every package, then build the Worker and Mini App into .cloudflare/output
 pnpm typecheck      # tsc --noEmit for each package
 pnpm test           # pure-logic tests (tsx) + Worker-runtime tests (vitest, Miniflare)
 pnpm test:unit      # mergeSettings / testAddress / parseEmail only
@@ -113,7 +113,7 @@ pnpm format:check   # oxfmt --check (used by CI)
 pnpm screenshots    # regenerate the README images in docs/assets from mock data
 ```
 
-`cf dev` serves the built `packages/web/dist/client`, so run `pnpm build` (or keep `pnpm build:web` running) at least once before starting it; `pnpm dev` runs both processes but does not build the assets.
+`pnpm dev` and `pnpm build` run `cf dev` and `cf build`, which use Vite with [`@cloudflare/vite-plugin`](https://developers.cloudflare.com/workers/vite-plugin/). The dev server listens on localhost only, because it also serves unauthenticated tools for the local D1 and R2 data. `wrangler` is installed only for the preview uploads of Workers Builds (`npx wrangler versions upload`).
 
 Local D1 migrations:
 
@@ -121,7 +121,7 @@ Local D1 migrations:
 pnpm db:migrate:local
 ```
 
-The Mini App normally requires a valid Telegram `initData` signature. For local development, put `WEB_PASSWORD=dev` (plus your bot values) in the gitignored `.dev.vars`, run `cf dev` and open `http://localhost:5173`, then sign in with that password — exactly how a browser session works in production. The `?debug` flag still mocks the Telegram UI (theme, viewport, platform) for previewing, and `?platform=ios` previews the phone layout in a desktop browser. Never set a real `WEB_PASSWORD` in anything but the deployed worker's variables.
+The Mini App normally requires a valid Telegram `initData` signature. For local development, put `WEB_PASSWORD=dev` (plus your bot values) in the gitignored `.dev.vars`, run `pnpm dev` and open `http://localhost:5173`, then sign in with that password — exactly how a browser session works in production. The `?debug` flag still mocks the Telegram UI (theme, viewport, platform) for previewing, and `?platform=ios` previews the phone layout in a desktop browser. Never set a real `WEB_PASSWORD` in anything but the deployed worker's variables.
 
 ## License
 

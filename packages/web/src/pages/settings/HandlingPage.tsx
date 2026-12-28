@@ -12,7 +12,7 @@ export function HandlingPage() {
         <SettingsSubPage title="Mail Handling" loading={loading || !draft} error={error ?? null} onRetry={reload}>
             {draft ? (
                 <>
-                    <List strongIos outlineIos className="!mt-3">
+                    <List strongIos insetIos className="!mt-3">
                         <ListInput
                             type="number"
                             label="Auto Cleanup (days)"
@@ -58,7 +58,7 @@ export function HandlingPage() {
                         keeps everything); use Clear Mail for one-off cleanups.
                     </div>
                     <div className="settings-section-title">Attachments</div>
-                    <List strongIos outlineIos className="!mt-0">
+                    <List strongIos insetIos className="!mt-0">
                         <ToggleRow
                             title="Auto-save Attachments"
                             subtitle="Store incoming attachments in R2"

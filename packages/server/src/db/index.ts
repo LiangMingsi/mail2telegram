@@ -265,6 +265,15 @@ export class Dao {
             .run();
     }
 
+    /** Marks every unread mail in the folder as read; returns how many changed. */
+    async markAllRead(folder: Folder): Promise<number> {
+        const result = await this.db
+            .prepare('UPDATE emails SET is_read = 1 WHERE folder = ? AND is_read = 0')
+            .bind(folder)
+            .run();
+        return result.meta.changes;
+    }
+
     async deleteEmailsByIds(ids: string[]): Promise<void> {
         for (const part of chunkIds(ids)) {
             await this.db

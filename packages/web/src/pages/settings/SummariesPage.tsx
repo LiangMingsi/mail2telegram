@@ -73,30 +73,26 @@ function SummariesForm({ draft, workersAiAvailable, update }: SummariesFormProps
     return (
         <>
             <div className="settings-section-title">AI Provider</div>
-            <List strongIos outlineIos className="!mt-0">
-                <ListItem>
-                    <div className="w-full py-1">
-                        <Segmented strong className="ios-segmented">
-                            <SegmentedButton active={isWorkersAi} onClick={() => setProvider('workers-ai')}>
-                                Workers AI
-                            </SegmentedButton>
-                            <SegmentedButton active={!isWorkersAi} onClick={() => setProvider('openai')}>
-                                OpenAI API
-                            </SegmentedButton>
-                        </Segmented>
-                    </div>
-                </ListItem>
-            </List>
+            <div className="px-4">
+                <Segmented strong className="ios-segmented">
+                    <SegmentedButton active={isWorkersAi} onClick={() => setProvider('workers-ai')}>
+                        Workers AI
+                    </SegmentedButton>
+                    <SegmentedButton active={!isWorkersAi} onClick={() => setProvider('openai')}>
+                        OpenAI API
+                    </SegmentedButton>
+                </Segmented>
+            </div>
             <div className="settings-note">{PROVIDER_NOTE[isWorkersAi ? 'workers-ai' : 'openai']}</div>
 
             {isWorkersAi ? (
                 <>
                     <div className="settings-section-title">Model</div>
-                    <List strongIos outlineIos className="!mt-0">
+                    <List strongIos insetIos className="!mt-0">
                         {modelRow}
                     </List>
                     {!workersAiAvailable ? (
-                        <div className="settings-note" style={{ color: '#ff3b30' }}>
+                        <div className="settings-note" style={{ color: 'var(--ios-red)' }}>
                             Workers AI is not available on this worker. Add an AI binding to the worker config, or
                             switch to the OpenAI API provider.
                         </div>
@@ -105,7 +101,7 @@ function SummariesForm({ draft, workersAiAvailable, update }: SummariesFormProps
             ) : (
                 <>
                     <div className="settings-section-title">Connection</div>
-                    <List strongIos outlineIos className="!mt-0">
+                    <List strongIos insetIos className="!mt-0">
                         <ListInput
                             label="Base URL"
                             inputMode="url"
@@ -160,7 +156,7 @@ export function SummariesPage() {
         <SettingsSubPage title="Summaries" loading={loading || !draft} error={error ?? null} onRetry={reload}>
             {draft ? (
                 <>
-                    <List strongIos outlineIos className="!mt-3">
+                    <List strongIos insetIos className="!mt-3">
                         <ToggleRow
                             title="Enable Summaries"
                             checked={draft.summaryEnabled}
@@ -171,7 +167,7 @@ export function SummariesPage() {
                         <SummariesForm draft={draft} workersAiAvailable={workersAiAvailable} update={update} />
                     ) : null}
                     <div className="settings-section-title">Output</div>
-                    <List strongIos outlineIos className="!mt-0">
+                    <List strongIos insetIos className="!mt-0">
                         <ListInput
                             label="Summary Language"
                             type="select"
