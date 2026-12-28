@@ -100,7 +100,7 @@ The repo is a pnpm workspace with three packages and the deployable worker confi
 
 ```bash
 pnpm install
-pnpm dev            # Vite dev server on :5173 + wrangler dev on :8787
+pnpm dev            # Vite dev server on :5173 + cf dev on :8787
 pnpm build          # typecheck every package and build the Mini App into packages/web/dist/client
 pnpm typecheck      # tsc --noEmit for each package
 pnpm test           # pure-logic tests (tsx) + Worker-runtime tests (vitest, Miniflare)
@@ -113,7 +113,7 @@ pnpm format:check   # oxfmt --check (used by CI)
 pnpm screenshots    # regenerate the README images in docs/assets from mock data
 ```
 
-`wrangler dev` serves the built `packages/web/dist/client`, so run `pnpm build` (or keep `pnpm build:web` running) at least once before starting it; `pnpm dev` runs both processes but does not build the assets.
+`cf dev` serves the built `packages/web/dist/client`, so run `pnpm build` (or keep `pnpm build:web` running) at least once before starting it; `pnpm dev` runs both processes but does not build the assets.
 
 Local D1 migrations:
 
@@ -121,7 +121,7 @@ Local D1 migrations:
 pnpm db:migrate:local
 ```
 
-The Mini App normally requires a valid Telegram `initData` signature. For local development, put `WEB_PASSWORD=dev` (plus your bot values) in the gitignored `.dev.vars`, run `wrangler dev` and open `http://localhost:5173`, then sign in with that password — exactly how a browser session works in production. The `?debug` flag still mocks the Telegram UI (theme, viewport, platform) for previewing, and `?platform=ios` previews the phone layout in a desktop browser. Never set a real `WEB_PASSWORD` in anything but the deployed worker's variables.
+The Mini App normally requires a valid Telegram `initData` signature. For local development, put `WEB_PASSWORD=dev` (plus your bot values) in the gitignored `.dev.vars`, run `cf dev` and open `http://localhost:5173`, then sign in with that password — exactly how a browser session works in production. The `?debug` flag still mocks the Telegram UI (theme, viewport, platform) for previewing, and `?platform=ios` previews the phone layout in a desktop browser. Never set a real `WEB_PASSWORD` in anything but the deployed worker's variables.
 
 ## License
 

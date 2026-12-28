@@ -16,8 +16,9 @@ This guide installs **mail2telegram 2.0** from scratch. If you are upgrading an 
 Skip this section if you deploy with the Deploy to Cloudflare button — Cloudflare creates the D1 database and R2 bucket for you.
 
 ```bash
-npx wrangler d1 create mail2telegram                 # required
-npx wrangler r2 bucket create mail2telegram          # optional: attachments
+npx cf auth login
+npx cf d1 create --name mail2telegram                # required
+npx cf r2 buckets create --name mail2telegram        # optional: attachments
 ```
 
 Note the D1 **database id** from the output. R2 is optional — without a `BUCKET` binding, mail is stored in D1 without attachment contents.
@@ -53,15 +54,15 @@ Once the repository is connected, every push to the production branch builds and
 
    | Build variable                  | Required | Description                                             |
    |:--------------------------------|:---------|:--------------------------------------------------------|
-   | `DEPLOY_D1_DATABASE_ID`         | Yes      | D1 database id from `wrangler d1 create`.               |
+   | `DEPLOY_D1_DATABASE_ID`         | Yes      | D1 database id from `cf d1 create`.                     |
    | `DEPLOY_D1_DATABASE_NAME`       | No       | D1 database name, default `mail2telegram`.              |
-   | `DEPLOY_R2_BUCKET_NAME`         | No       | R2 bucket for attachments. Omit to disable attachments. |
-   | `DEPLOY_R2_PREVIEW_BUCKET_NAME` | No       | R2 bucket used for preview deployments.                 |
+   | `DEPLOY_R2_BUCKET_NAME`         | No       | R2 bucket for attachments, default `mail2telegram`. Set it to `local` to disable attachments. |
+   | `DEPLOY_WORKER_NAME`            | No       | Worker name, default `mail2telegram`.                   |
 
-   `scripts/build-config.mjs` injects these into the generated, gitignored `wrangler.deploy.jsonc`; the tracked `wrangler.jsonc` declares the databases and buckets by name with provisionable placeholders, so **never put production ids in it**.
+   `cloudflare.config.ts` combines these with the tracked `wrangler.jsonc`, which only declares provisionable placeholders. **Do not edit tracked files or put production ids in them** -- your fork can then always sync with upstream without conflicts.
 5. **No deploy credential to configure.** Cloudflare generates a deploy token automatically when you connect the repository -- you do not paste a `CLOUDFLARE_API_TOKEN` as in Option C. That token already includes D1 write access, so the D1 migration step authenticates. Only if the migration step fails with `Authentication error [code: 10000]` or `7403` do you need to add `D1 Edit` to it under **My Profile → API Tokens**.
-6. **Confirm the binding names**: `DB` (D1), `BUCKET` (R2, when attachments are enabled) and `AI` (Workers AI). `scripts/build-config.mjs` writes them into the generated config, so there is nothing to edit by hand.
-7. Under **Settings → Variables and Secrets**, add the runtime variables from [Runtime variables](#4-runtime-variables-and-bindings). Build variables are readable at build time only, not at runtime, so the runtime values must be set here; `keep_vars: true` stops a later deploy from deleting them. Put `TELEGRAM_TOKEN` and `RESEND_API_KEY` in the encrypted **Secrets** section.
+6. **Confirm the binding names**: `DB` (D1), `BUCKET` (R2, when attachments are enabled) and `AI` (Workers AI). `cloudflare.config.ts` declares them, so there is nothing to edit by hand.
+7. Under **Settings → Variables and Secrets**, add the runtime variables from [Runtime variables](#4-runtime-variables-and-bindings). Build variables are readable at build time only, not at runtime, so the runtime values must be set here. **Add every one of them as type `Secret`, not `Text`**: secrets survive deploys, but `cf` deletes plain-text variables set in the dashboard on the next deploy.
 
 ### Option C — GitHub Actions
 
@@ -71,9 +72,9 @@ The repository ships [`.github/workflows/deploy.yml`](../.github/workflows/deplo
 
    | Variable                 | Required | Description                                             |
    |:-------------------------|:---------|:--------------------------------------------------------|
-   | `CLOUDFLARE_ACCOUNT_ID`  | Yes      | Account id, from `wrangler whoami` or the dashboard.    |
-   | `DEPLOY_D1_DATABASE_ID`  | Yes      | D1 database id from `wrangler d1 create`.               |
-   | `DEPLOY_R2_BUCKET_NAME`  | No       | R2 bucket for attachments. Omit to disable attachments. |
+   | `CLOUDFLARE_ACCOUNT_ID`  | Yes      | Account id, from `cf auth whoami` or the dashboard.     |
+   | `DEPLOY_D1_DATABASE_ID`  | Yes      | D1 database id from `cf d1 create`.                     |
+   | `DEPLOY_R2_BUCKET_NAME`  | No       | R2 bucket for attachments, default `mail2telegram`. Set it to `local` to disable attachments. |
 
 2. Create a Cloudflare API token under **My Profile → API Tokens**: start from the **Edit Cloudflare Workers** template and add the `D1 Edit`, `Workers R2 Storage Edit` and `Workers AI Edit` permissions. Add it as the repository **secret** `CLOUDFLARE_API_TOKEN` (Secrets tab).
 
@@ -81,27 +82,42 @@ The repository ships [`.github/workflows/deploy.yml`](../.github/workflows/deplo
 
 ### Option D — Command line
 
-Requirements: Node.js 20.19+ (Vite 7) and pnpm. Log in with `npx wrangler login` first.
+Requirements: Node.js 22.19+ and pnpm.
 
 ```bash
 git clone git@github.com:TBXark/mail2telegram.git
 cd mail2telegram
 pnpm install
+pnpm cf auth login
 ```
 
-The tracked `wrangler.jsonc` is public and declares the databases and buckets by name with provisionable placeholders, so there is nothing to edit. Pass your resource ids through the `DEPLOY_*` variables and deploy:
+Put your resource ids in a gitignored `.env` in the repository root. There is no tracked file to edit, so you can always pull from upstream without conflicts:
+
+```ini
+DEPLOY_D1_DATABASE_ID=your-d1-id
+# DEPLOY_R2_BUCKET_NAME=local          # deploy without attachments (default: mail2telegram)
+# DEPLOY_WORKER_NAME=my-mail-bot       # default: mail2telegram
+# CLOUDFLARE_ACCOUNT_ID=your-account   # only needed with several accounts
+```
+
+For the first deploy, put the [runtime variables](#4-runtime-variables-and-bindings) in another gitignored file, `.env.production.local`, and upload them as secrets:
+
+```ini
+TELEGRAM_TOKEN=your-bot-token
+TELEGRAM_ID=your-chat-id
+```
 
 ```bash
-DEPLOY_D1_DATABASE_ID=your-d1-id \
-DEPLOY_R2_BUCKET_NAME=mail2telegram \
+pnpm run deploy --secrets-file .env.production.local
+```
+
+Secrets survive later deploys, so updating only takes:
+
+```bash
 pnpm run deploy   # applies D1 migrations, builds the Mini App, deploys the worker
 ```
 
-`DEPLOY_R2_BUCKET_NAME` is optional — omit it to deploy without attachments. `DEPLOY_D1_DATABASE_NAME` defaults to `mail2telegram`.
-
-Set the runtime variables (`TELEGRAM_ID`, `TELEGRAM_TOKEN`, and optionally `RESEND_API_KEY`) afterwards under **Settings → Variables and Secrets** in the dashboard, as in Option B. `keep_vars: true` in `wrangler.jsonc` means later deploys will not delete them.
-
-`scripts/build-config.mjs` resolves the ids into a generated, gitignored `wrangler.deploy.jsonc`; an unconfigured placeholder binding is skipped instead of deployed. A config that already carries real ids — written back by a Deploy to Cloudflare button, or edited in by hand — is deployed as-is when no `DEPLOY_*` variables are set.
+Environment variables with the same names win over `.env`. Settings that are not derived from `wrangler.jsonc` (routes, observability, …) belong in `cloudflare.config.ts`.
 
 ### Keeping the database in step
 
@@ -111,7 +127,7 @@ The worker's queries assume the schema in `packages/server/migrations/`. Only th
 |---|---|
 | `pnpm run deploy`, `pnpm db:migrate:remote` | yes |
 | Deploy to Cloudflare button, Workers Builds, the bundled GitHub Action | yes — they run the deploy script |
-| `wrangler deploy` or `wrangler versions upload` run by hand | **no** |
+| `cf deploy`, `wrangler deploy` or `wrangler versions upload` run by hand | **no** |
 
 A database that is behind logs one line naming what does not match, then keeps serving; only the queries that need the missing object fail until the migration runs:
 
@@ -125,7 +141,7 @@ Fix it with `pnpm db:migrate:remote`, or use `pnpm run deploy`, which migrates b
 
 All behavior is configured in the Mini App; the worker itself only needs a few variables for its Telegram identity and optional API keys.
 
-Location: Workers & Pages → your_worker → Settings → Variables and Secrets. These are **not** set in `wrangler.jsonc`.
+Location: Workers & Pages → your_worker → Settings → Variables and Secrets. Use type `Secret` for all of them: plain-text (`Text`) variables are deleted by the next deploy. These are **not** set in `wrangler.jsonc`.
 
 | KEY              | Description                                                                                                                                                            |
 |:-----------------|:-----------------------------------------------------------------------------------------------------------------------------------------------------------------------|
@@ -168,4 +184,4 @@ Bindings:
 No, it's optional. Without `BUCKET`, mail is stored in D1 without attachment contents (large bodies are truncated by the size policy setting).
 
 **Deployment fails with a bindings error?**
-`DEPLOY_D1_DATABASE_ID` is required for Options B–D — the build stops with a clear message if it is missing. `DEPLOY_R2_BUCKET_NAME` is optional: without it the R2 binding is omitted automatically, so you never have to edit or delete binding blocks by hand. The Deploy to Cloudflare button (Option A) provisions both resources itself, so no `DEPLOY_*` variables are involved.
+`DEPLOY_D1_DATABASE_ID` is required for Options B–D — the build stops with a clear message if it is missing. If you did not create an R2 bucket, set `DEPLOY_R2_BUCKET_NAME=local` to omit the binding, so you never have to edit or delete binding blocks by hand. The Deploy to Cloudflare button (Option A) provisions both resources itself, so no `DEPLOY_*` variables are involved.

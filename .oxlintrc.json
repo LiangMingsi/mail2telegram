@@ -41,6 +41,7 @@
     "ignorePatterns": [
         "dist/**",
         "build/**",
+        ".cloudflare/**",
         ".wrangler/**",
         "node_modules/**"
     ]

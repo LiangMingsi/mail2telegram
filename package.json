@@ -41,14 +41,13 @@
     "scripts": {
         "dev": "concurrently -k -n web,worker -c cyan,magenta \"pnpm dev:web\" \"pnpm dev:worker\"",
         "dev:web": "pnpm --filter @mail2telegram/web dev",
-        "dev:worker": "wrangler dev",
+        "dev:worker": "cf dev",
         "typecheck": "tsc --noEmit -p packages/shared/tsconfig.json && tsc --noEmit -p packages/server/tsconfig.json && tsc --noEmit -p packages/server/tsconfig.test.json && tsc --noEmit -p packages/web/tsconfig.json",
         "build": "pnpm typecheck && pnpm --filter @mail2telegram/web build",
         "build:web": "pnpm --filter @mail2telegram/web build",
-        "deploy:config": "node scripts/build-config.mjs",
-        "db:migrate:local": "wrangler d1 migrations apply DB --local",
-        "db:migrate:remote": "node scripts/build-config.mjs && wrangler d1 migrations apply DB --remote --config wrangler.deploy.jsonc",
-        "deploy": "node scripts/build-config.mjs && wrangler d1 migrations apply DB --remote --config wrangler.deploy.jsonc && pnpm --filter @mail2telegram/web build && wrangler deploy --config wrangler.deploy.jsonc",
+        "db:migrate:local": "node scripts/migrate-d1.mjs --local",
+        "db:migrate:remote": "node scripts/migrate-d1.mjs",
+        "deploy": "node scripts/migrate-d1.mjs && pnpm --filter @mail2telegram/web build && cf deploy",
         "screenshots": "pnpm --filter @mail2telegram/web screenshots",
         "lint": "oxlint",
         "lint:fix": "oxlint --fix",
@@ -57,13 +56,16 @@
         "test": "pnpm test:unit && pnpm test:pool",
         "test:unit": "pnpm --filter @mail2telegram/server test:unit",
         "test:pool": "pnpm --filter @mail2telegram/server test:pool",
+        "cf": "cf",
         "wrangler": "wrangler"
     },
     "devDependencies": {
+        "cf": "^1.4.0",
         "concurrently": "^10.1.0",
+        "jsonc-parser": "^3.3.1",
         "oxfmt": "^0.67.0",
         "oxlint": "^1.97.0",
         "typescript": "^7.0.2",
-        "wrangler": "^4.173.1"
+        "wrangler": "^4.177.0"
     }
 }

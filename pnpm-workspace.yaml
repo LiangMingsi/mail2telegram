@@ -4,9 +4,11 @@
 # `packages` is mandatory, and `overrides` must stay out of it -- old pnpm
 # reads overrides from package.json, so a workspace-level `overrides` makes the
 # frozen-install check fail with ERR_PNPM_LOCKFILE_CONFIG_MISMATCH.
-# Four members: the deployable worker config stays at the repo root, while the
-# server, Mini App and the shared wire contract are workspace packages.
+# The root is listed explicitly: it is the deployable Worker project, and `cf`
+# refuses to run in a workspace root that is not itself a workspace package. The
+# server, Mini App and the shared wire contract are the other members.
 packages:
+  - "."
   - "packages/*"
 
 # Published within the release-age window, so pinning it needs an explicit

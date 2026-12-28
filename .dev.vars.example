@@ -1,4 +1,4 @@
-# Runtime values for mail2telegram. `wrangler dev` reads this file as `.dev.vars`
+# Runtime values for mail2telegram. `cf dev` reads this file as `.dev.vars`
 # (gitignored); the Deploy to Cloudflare button shows the same keys as secrets
 # to fill in during deployment. Copy to `.dev.vars` for local development.
 

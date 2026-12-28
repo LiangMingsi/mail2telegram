@@ -45,11 +45,12 @@ Before touching anything, write down:
 
 ### Step 1 — Create the new storage
 
-Using Wrangler (or the Cloudflare dashboard):
+Using the Cloudflare CLI (or the Cloudflare dashboard):
 
 ```bash
-npx wrangler d1 create mail2telegram                 # required
-npx wrangler r2 bucket create mail2telegram          # optional: attachments
+npx cf auth login
+npx cf d1 create --name mail2telegram                # required
+npx cf r2 buckets create --name mail2telegram        # optional: attachments
 ```
 
 Note the D1 **database id** from the output.
@@ -57,6 +58,8 @@ Note the D1 **database id** from the output.
 ### Step 2 — Deploy 2.0
 
 Pick one of the deploy options in the [Deployment Guide](./DEPLOY.md#3-deploy). They automatically apply the D1 migrations and replace the old bindings — the KV namespace bound as `DB` is unbound and `DB` now points to the D1 database. You do not need to edit bindings by hand in the dashboard.
+
+> **Before deploying, re-create every `Text` variable in Settings → Variables and Secrets as type `Secret`** (delete it, then add it again with the same name and value). The deploy keeps secrets but deletes plain-text variables, including `TELEGRAM_ID` and the legacy ones that **Import from Environment** reads in step 5.
 
 Keep the same worker name (`mail2telegram`) and the same `TELEGRAM_TOKEN` / `TELEGRAM_ID` / `DOMAIN`, so the webhook and Email Routing keep working.
 

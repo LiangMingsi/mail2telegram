@@ -146,7 +146,7 @@ dist
 # build
 # wrangler.jsonc is tracked (public config: no secrets, no resource ids).
 wrangler.toml
-wrangler.deploy.jsonc
+.cloudflare/
 .dev.vars
 .idea
 .zcode

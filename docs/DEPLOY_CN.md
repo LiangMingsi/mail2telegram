@@ -16,8 +16,9 @@
 如果你使用 Deploy to Cloudflare 按钮部署，可以跳过本节 —— Cloudflare 会自动创建 D1 数据库和 R2 存储桶。
 
 ```bash
-npx wrangler d1 create mail2telegram                 # 必需
-npx wrangler r2 bucket create mail2telegram          # 可选：附件
+npx cf auth login
+npx cf d1 create --name mail2telegram                # 必需
+npx cf r2 buckets create --name mail2telegram        # 可选：附件
 ```
 
 记下输出中的 D1 **database id**。R2 可选 —— 没有配置 `BUCKET` 绑定时，邮件仍会存入 D1，只是不包含附件内容。
@@ -53,15 +54,15 @@ npx wrangler r2 bucket create mail2telegram          # 可选：附件
 
    | Build variable                  | 必填 | 说明                                       |
    |:--------------------------------|:-----|:-------------------------------------------|
-   | `DEPLOY_D1_DATABASE_ID`         | 是   | `wrangler d1 create` 得到的 D1 数据库 id。 |
+   | `DEPLOY_D1_DATABASE_ID`         | 是   | `cf d1 create` 得到的 D1 数据库 id。       |
    | `DEPLOY_D1_DATABASE_NAME`       | 否   | D1 数据库名，默认 `mail2telegram`。        |
-   | `DEPLOY_R2_BUCKET_NAME`         | 否   | 存放附件的 R2 存储桶，省略则不启用附件。   |
-   | `DEPLOY_R2_PREVIEW_BUCKET_NAME` | 否   | 预览部署使用的 R2 存储桶。                 |
+   | `DEPLOY_R2_BUCKET_NAME`         | 否   | 存放附件的 R2 存储桶，默认 `mail2telegram`；设为 `local` 则不启用附件。 |
+   | `DEPLOY_WORKER_NAME`            | 否   | Worker 名称，默认 `mail2telegram`。        |
 
-   这些值由 `scripts/build-config.mjs` 注入到生成的（已 gitignore 的）`wrangler.deploy.jsonc`；仓库里的 `wrangler.jsonc` 只按名称声明数据库与存储桶、并使用可自动创建的占位值，**不要把生产 id 写进它**。
+   `cloudflare.config.ts` 会把这些值与仓库里的 `wrangler.jsonc`（只包含可自动创建的占位值）合并。**不要修改被 git 跟踪的文件，也不要把生产 id 写进去** —— 这样你的 fork 随时可以与上游同步，不会冲突。
 5. **部署凭据无需手动配置。** 连接仓库时 Cloudflare 会自动生成部署令牌，你不用像方式 C 那样粘贴 `CLOUDFLARE_API_TOKEN`；该令牌默认已包含 D1 写权限，可直接执行 D1 迁移。只有当迁移步骤报 `Authentication error [code: 10000]` 或 `7403` 时，才需要到 **My Profile → API Tokens** 给它补上 `D1 Edit`。
-6. **确认绑定名称**：`DB`（D1）、`BUCKET`（R2，启用附件时）、`AI`（Workers AI）。它们由 `scripts/build-config.mjs` 自动写入生成的配置，无需手动编辑。
-7. 在 **Settings → Variables and Secrets** 中，按[运行参数与绑定](#4-运行参数与绑定)一节添加运行参数。注意 build variables 只在构建时可读，运行时读不到，所以运行参数必须在这里设置；`keep_vars: true` 保证后续部署不会删除它们。`TELEGRAM_TOKEN`、`RESEND_API_KEY` 请放入加密的 **Secrets** 区域。
+6. **确认绑定名称**：`DB`（D1）、`BUCKET`（R2，启用附件时）、`AI`（Workers AI）。它们已在 `cloudflare.config.ts` 中声明，无需手动编辑。
+7. 在 **Settings → Variables and Secrets** 中，按[运行参数与绑定](#4-运行参数与绑定)一节添加运行参数。注意 build variables 只在构建时可读，运行时读不到，所以运行参数必须在这里设置。**所有参数的类型都要选 `Secret`，不要选 `Text`**：Secret 在部署后会保留，而控制台里的明文变量会在下次部署时被 `cf` 删除。
 
 ### 方式 C —— GitHub Actions
 
@@ -71,9 +72,9 @@ npx wrangler r2 bucket create mail2telegram          # 可选：附件
 
    | 变量                     | 必填 | 说明                                       |
    |:-------------------------|:-----|:-------------------------------------------|
-   | `CLOUDFLARE_ACCOUNT_ID`  | 是   | 通过 `wrangler whoami` 或控制台获取。      |
-   | `DEPLOY_D1_DATABASE_ID`  | 是   | `wrangler d1 create` 得到的 D1 数据库 id。 |
-   | `DEPLOY_R2_BUCKET_NAME`  | 否   | 存放附件的 R2 存储桶，省略则不启用附件。   |
+   | `CLOUDFLARE_ACCOUNT_ID`  | 是   | 通过 `cf auth whoami` 或控制台获取。       |
+   | `DEPLOY_D1_DATABASE_ID`  | 是   | `cf d1 create` 得到的 D1 数据库 id。       |
+   | `DEPLOY_R2_BUCKET_NAME`  | 否   | 存放附件的 R2 存储桶，默认 `mail2telegram`；设为 `local` 则不启用附件。 |
 
 2. 在 Cloudflare **My Profile → API Tokens** 创建 API Token：以 **Edit Cloudflare Workers** 模板为基础，追加 `D1 Edit`、`Workers R2 Storage Edit`、`Workers AI Edit` 权限。然后把它作为仓库 **Secret** `CLOUDFLARE_API_TOKEN` 添加（Secrets 页）。
 
@@ -81,33 +82,48 @@ npx wrangler r2 bucket create mail2telegram          # 可选：附件
 
 ### 方式 D —— 命令行
 
-环境要求：Node.js 20.19+（Vite 7）和 pnpm。先执行 `npx wrangler login` 登录。
+环境要求：Node.js 22.19+ 和 pnpm。
 
 ```bash
 git clone git@github.com:TBXark/mail2telegram.git
 cd mail2telegram
 pnpm install
+pnpm cf auth login
 ```
 
-仓库中的 `wrangler.jsonc` 是公开配置，只按名称声明数据库与存储桶、并使用可自动创建的占位值，无需编辑。通过 `DEPLOY_*` 变量传入你的资源 id 并部署：
+把资源 id 写进仓库根目录下已被 gitignore 的 `.env`。不需要修改任何被 git 跟踪的文件，因此随时可以拉取上游更新而不冲突：
+
+```ini
+DEPLOY_D1_DATABASE_ID=你的-d1-id
+# DEPLOY_R2_BUCKET_NAME=local          # 不启用附件（默认 mail2telegram）
+# DEPLOY_WORKER_NAME=my-mail-bot       # 默认 mail2telegram
+# CLOUDFLARE_ACCOUNT_ID=你的-account   # 仅在有多个账号时需要
+```
+
+首次部署时，把[运行参数](#4-运行参数与绑定)写进另一个已被 gitignore 的文件 `.env.production.local`，并作为 Secret 上传：
+
+```ini
+TELEGRAM_TOKEN=你的-bot-token
+TELEGRAM_ID=你的-chat-id
+```
 
 ```bash
-DEPLOY_D1_DATABASE_ID=你的-d1-id \
-DEPLOY_R2_BUCKET_NAME=mail2telegram \
+pnpm run deploy --secrets-file .env.production.local
+```
+
+Secret 在之后的部署中会保留，所以更新时只需要：
+
+```bash
 pnpm run deploy   # 应用 D1 迁移，构建 Mini App，部署 Worker
 ```
 
-`DEPLOY_R2_BUCKET_NAME` 可选 —— 省略则不启用附件。`DEPLOY_D1_DATABASE_NAME` 默认 `mail2telegram`。
-
-部署完成后，在控制台的 **Settings → Variables and Secrets** 中设置运行参数（`TELEGRAM_ID`、`TELEGRAM_TOKEN`，以及可选的 `RESEND_API_KEY`），与方式 B 相同。`wrangler.jsonc` 中的 `keep_vars: true` 保证后续部署不会删除它们。
-
-`scripts/build-config.mjs` 会把这些 id 解析进生成的（已 gitignore 的）`wrangler.deploy.jsonc`；未配置的占位绑定会被跳过，不会部署。如果配置里已经带有真实 id（由 Deploy to Cloudflare 按钮写回，或你手动编辑），且没有设置 `DEPLOY_*` 变量，则会按原样部署。
+同名环境变量优先于 `.env`。不是从 `wrangler.jsonc` 读取的设置（路由、observability 等）请写在 `cloudflare.config.ts` 中。
 
 ## 4. 运行参数与绑定
 
 所有行为都在 Mini App 中配置；Worker 本身只需要少量变量来标识机器人和可选的 API Key。
 
-位置：Workers & Pages → 你的 worker → Settings → Variables and Secrets。这些变量**不**在 `wrangler.jsonc` 中设置。
+位置：Workers & Pages → 你的 worker → Settings → Variables and Secrets。类型全部选 `Secret`：明文（`Text`）变量会在下次部署时被删除。这些变量**不**在 `wrangler.jsonc` 中设置。
 
 | KEY              | 说明                                                                                                  |
 |:-----------------|:------------------------------------------------------------------------------------------------------|
@@ -150,4 +166,4 @@ Bindings：
 不必，可选。不配置 `BUCKET` 时邮件仍存入 D1，只是不包含附件内容（超大正文按大小策略设置截断）。
 
 **部署时报绑定相关错误？**
-方式 B–D 中 `DEPLOY_D1_DATABASE_ID` 是必填项 —— 缺失时构建会直接报错并给出提示。`DEPLOY_R2_BUCKET_NAME` 可选：不配置时 R2 绑定会被自动省略，无需手动编辑或删除绑定块。方式 A 的 Deploy to Cloudflare 按钮会自行创建这两个资源，不涉及 `DEPLOY_*` 变量。
+方式 B–D 中 `DEPLOY_D1_DATABASE_ID` 是必填项 —— 缺失时构建会直接报错并给出提示。如果没有创建 R2 存储桶，设置 `DEPLOY_R2_BUCKET_NAME=local` 即可省略该绑定，无需手动编辑或删除绑定块。方式 A 的 Deploy to Cloudflare 按钮会自行创建这两个资源，不涉及 `DEPLOY_*` 变量。

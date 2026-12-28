@@ -94,7 +94,7 @@ To   : [recipient]
 
 ```bash
 pnpm install
-pnpm dev            # Vite 开发服务器 :5173 + wrangler dev :8787
+pnpm dev            # Vite 开发服务器 :5173 + cf dev :8787
 pnpm build          # 类型检查所有包并构建 Mini App 到 packages/web/dist/client
 pnpm typecheck      # 逐包执行 tsc --noEmit
 pnpm test           # 纯逻辑测试（tsx）+ Worker 运行时测试（vitest / Miniflare）
@@ -105,7 +105,7 @@ pnpm format:check   # oxfmt --check（CI 使用）
 pnpm screenshots    # 用 mock 数据重新生成 docs/assets 下的 README 截图
 ```
 
-`wrangler dev` 托管的是构建产物 `packages/web/dist/client`，因此首次启动前需先执行一次 `pnpm build`（或让 `pnpm build:web` 保持运行）；`pnpm dev` 会同时启动两个进程，但不会构建静态资源。
+`cf dev` 托管的是构建产物 `packages/web/dist/client`，因此首次启动前需先执行一次 `pnpm build`（或让 `pnpm build:web` 保持运行）；`pnpm dev` 会同时启动两个进程，但不会构建静态资源。
 
 本地 D1 迁移：
 
@@ -113,7 +113,7 @@ pnpm screenshots    # 用 mock 数据重新生成 docs/assets 下的 README 截�
 pnpm db:migrate:local
 ```
 
-Mini App 正常需要有效的 Telegram `initData` 签名。本地开发时，在 gitignore 掉的 `.dev.vars` 中加入 `WEB_PASSWORD=dev`（以及你的机器人配置），运行 `wrangler dev` 后打开 `http://localhost:5173`，用该密码登录即可——与生产环境的浏览器访问方式完全一致。`?debug` 参数仍会 mock Telegram 的界面（主题、视口、平台）用于预览，加 `?platform=ios` 可在桌面浏览器中预览手机端布局。切勿在部署的 worker 之外设置真实的 `WEB_PASSWORD`。
+Mini App 正常需要有效的 Telegram `initData` 签名。本地开发时，在 gitignore 掉的 `.dev.vars` 中加入 `WEB_PASSWORD=dev`（以及你的机器人配置），运行 `cf dev` 后打开 `http://localhost:5173`，用该密码登录即可——与生产环境的浏览器访问方式完全一致。`?debug` 参数仍会 mock Telegram 的界面（主题、视口、平台）用于预览，加 `?platform=ios` 可在桌面浏览器中预览手机端布局。切勿在部署的 worker 之外设置真实的 `WEB_PASSWORD`。
 
 ## License
 

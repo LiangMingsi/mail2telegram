@@ -45,11 +45,12 @@
 
 ### 第 1 步 —— 创建新存储
 
-使用 Wrangler（或 Cloudflare 控制台）：
+使用 Cloudflare CLI（或 Cloudflare 控制台）：
 
 ```bash
-npx wrangler d1 create mail2telegram                 # 必需
-npx wrangler r2 bucket create mail2telegram          # 可选：附件
+npx cf auth login
+npx cf d1 create --name mail2telegram                # 必需
+npx cf r2 buckets create --name mail2telegram        # 可选：附件
 ```
 
 记下输出中的 D1 **database id**。
@@ -57,6 +58,8 @@ npx wrangler r2 bucket create mail2telegram          # 可选：附件
 ### 第 2 步 —— 部署 2.0
 
 按[部署指南](./DEPLOY_CN.md#3-部署)选择一种部署方式。这些方式都会自动应用 D1 迁移并替换旧绑定 —— 原来绑定在 `DB` 上的 KV 命名空间会被解绑，`DB` 改为指向 D1 数据库。不需要去控制台手动改绑定。
+
+> **部署前，请先把 Settings → Variables and Secrets 中所有 `Text` 类型的变量改建为 `Secret`**（先删除，再用相同的名称和值重新添加）。部署会保留 Secret，但会删除明文变量，包括 `TELEGRAM_ID`，以及第 5 步 **Import from Environment** 要读取的旧变量。
 
 请保持 Worker 名称（`mail2telegram`）以及 `TELEGRAM_TOKEN` / `TELEGRAM_ID` / `DOMAIN` 不变，Webhook 和 Email Routing 就能继续工作。
 
